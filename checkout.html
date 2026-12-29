@@ -399,7 +399,7 @@
 
     const SUPABASE_URL  = 'https://zrzlyrobfzlcxcbokgnl.supabase.co';
     const SUPABASE_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpyemx5cm9iZnpsY3hjYm9rZ25sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxNTg3NDcsImV4cCI6MjA4ODczNDc0N30.LlCGKSu1O4oYlqEs1U04xpFfT5xH2qJVc6wGwFdtRsY';
-    const WHATSAPP_NUMBER = '351912345678';
+    const WHATSAPP_NUMBER = '351929001950';
 
     let supabaseClient = null;
     let orderSavedToDatabase = false;
@@ -966,169 +966,54 @@
             `${customer.postal} ${customer.city}${customer.country && customer.country !== 'PT' ? ' · ' + customer.country : ''}%0A%0A` +
             `Aguardo instruções para pagamento. Obrigado!`;
 
-        return `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`;
+        return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg.split('%0A').join('\n'))}`;
     }
 
     async function processOrder() {
-        if (orderSavedToDatabase) {
-            showToast('Esta encomenda já foi registada!', true);
-            return;
-        }
-        if (!cart.length) {
-            showToast('Carrinho vazio!', true);
-            return;
-        }
-    
+        if (orderSavedToDatabase) { showToast('Esta encomenda já foi registada!', true); return; }
+        if (!cart.length) { showToast('Carrinho vazio!', true); return; }
+
         const btn = document.getElementById('confirm-btn');
         const origHTML = btn.innerHTML;
         btn.innerHTML = '<div class="loading-spinner" style="width:20px;height:20px;margin:0 auto;"></div>';
         btn.disabled = true;
-    
+
         try {
-            const totals = calcTotals();
-            const { subtotal, discount, shippingCost, total, zone } = totals;
-            
-            const now = new Date();
-            const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
-            const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-            const orderNumber = `NUCA-${dateStr}-${rand}`;
-    
-            // 🔧 CORREÇÃO 1: Garantir que shipping_address é um OBJETO (não string)
-            const shippingAddressObj = {
-                city: orderData.shipping.city || '',
-                notes: orderData.shipping.notes || null,
-                postal: orderData.shipping.postal || '',
-                address: orderData.shipping.address || ''
-            };
-            
-            // 🔧 CORREÇÃO 2: Garantir que items é um ARRAY com tipos corretos
-            const itemsArray = cart.map(i => ({
-                id: String(i.id || `temp_${Date.now()}_${Math.random()}`),
-                name: String(i.name || 'Produto'),
-                size: i.size ? String(i.size) : null,
-                color: i.color ? String(i.color) : null,
-                price: Number(parseFloat(i.price).toFixed(2)),
-                season: i.season ? String(i.season) : null,
-                is_free: Boolean(i.isFreeGift || i.price === 0),
-                quantity: Number(parseInt(i.quantity) || 1),
-                pack_name: i.pack_name ? String(i.pack_name) : null,
-                shoe_size: i.shoe_size ? String(i.shoe_size) : null,
-                is_pack_item: Boolean(i.isPackItem || false),
-                original_price: Number(parseFloat(i.originalPrice || i.price || 0).toFixed(2))
-            }));
-    
-            // 🔧 CORREÇÃO 3: Calcular subtotal corretamente (soma dos preços originais * quantidade)
-            const subtotalReal = Number(cart.reduce((s, i) => {
-                const origPrice = parseFloat(i.originalPrice) || parseFloat(i.price) || 0;
-                const qty = parseInt(i.quantity) || 1;
-                return s + (origPrice * qty);
-            }, 0).toFixed(2));
-    
-            // 🔧 CORREÇÃO 4: Garantir que todos os campos numéricos são NUMBER e não strings
-            const payload = {
-                order_number: String(orderNumber),
-                customer_email: String(orderData.shipping.email).toLowerCase().trim(),
-                customer_name: String(`${orderData.shipping.firstName} ${orderData.shipping.lastName}`).trim(),
-                customer_phone: String(orderData.shipping.phone).trim(),
-                shipping_address: shippingAddressObj,  // Objeto, não string
-                items: itemsArray,                      // Array, não string
-                payment_method: 'whatsapp',
-                subtotal: subtotalReal,
-                discount: Number(parseFloat(discount || 0).toFixed(2)),
-                shipping: Number(parseFloat(shippingCost || 0).toFixed(2)),
-                total: Number(parseFloat(total).toFixed(2)),
-                status: 'pending',
-                payment_provider: 'manual',
-                created_at: now.toISOString(),
-                updated_at: now.toISOString()
-            };
-    
-    
-            let saved = false;
-            let savedId = null;
-            let errorMsg = null;
-    
-            if (supabaseClient) {
-                try {
-                    const { error } = await supabaseClient
-                        .from('orders')
-                        .insert(payload);
-                    
-                    if (error) {
-                        console.error('❌ Erro detalhado:', {
-                            code: error.code,
-                            message: error.message,
-                            details: error.details,
-                            hint: error.hint
-                        });
-                        errorMsg = error.message;
-                    } else {
-                        saved = true;
-                    }
-                } catch (err) {
-                    console.error('❌ Exceção no insert:', err);
-                    errorMsg = err.message;
-                }
-            } else {
-                errorMsg = 'Supabase não inicializado';
-            }
-    
-            if (!saved) {
-                // Salvar no localStorage como backup
-                const offlineOrder = {
-                    ...payload,
-                    _local_id: Date.now(),
-                    _timestamp: new Date().toISOString(),
-                    _error: errorMsg
-                };
-                const offlineOrders = JSON.parse(localStorage.getItem('nuca_offline_orders') || '[]');
-                offlineOrders.push(offlineOrder);
-                localStorage.setItem('nuca_offline_orders', JSON.stringify(offlineOrders));
-                console.log('💾 Pedido salvo localmente (backup)');
-                showToast('⚠️ Não foi possível registar o pedido. Envia-o pelo WhatsApp para o confirmarmos.', true);
-            }
-    
-            orderSavedToDatabase = saved;
-            savedOrderNumber = orderNumber;
-            savedOrderId = savedId;
-    
-            // Calcular totais para o WhatsApp
-            const waTotals = {
-                subtotal: subtotalReal,
-                discount: discount || 0,
-                shippingCost: shippingCost || 0,
-                total: total,
-                zone: zone
-            };
-    
-            const waLink = generateWhatsAppMessage(orderNumber, waTotals, orderData.shipping);
-    
-            // Mostrar tela de sucesso
-            const confirmSection = document.getElementById('confirm-section');
-            const successSection = document.getElementById('success-section');
-            if (confirmSection) confirmSection.classList.add('hidden');
-            if (successSection) {
-                const orderSpan = document.getElementById('success-order-number');
-                if (orderSpan) orderSpan.textContent = orderNumber;
-                const waLinkEl = document.getElementById('whatsapp-link');
-                if (waLinkEl) waLinkEl.href = waLink;
-                successSection.classList.remove('hidden');
-            }
-    
-            showToast(saved ? '✅ Pedido registado com sucesso!' : '⚠️ Pedido por registar. Envia-o pelo WhatsApp.');
-            
-            // Abrir WhatsApp após 1.5 segundos
-            setTimeout(() => {
-                window.open(waLink, '_blank');
-            }, 1500);
-    
+            const s = orderData.shipping;
+            // Os preços e o total são calculados no servidor
+            const { data, error } = await supabaseClient.rpc('create_order', { p: {
+                customer: { first: s.firstName, last: s.lastName, email: s.email, phone: s.phone },
+                address: { address: s.address, postal: s.postal, city: s.city, country: s.country, notes: s.notes },
+                zone_id: String(selectedZoneId),
+                items: cart.map(i => ({ slug: i.slug, size: i.size, color: i.color, season: i.season,
+                    quantity: parseInt(i.quantity) || 1, pack_id: i.packId, pack_group: i.packGroup, free: Boolean(i.isFreeGift) }))
+            } });
+            if (error) throw error;
+
+            orderSavedToDatabase = true;
+            savedOrderNumber = data.order_number;
+            const zone = getSelectedZone();
+            cart = data.items.map(i => ({ ...i, originalPrice: i.original_price, isFreeGift: i.is_free }));
+            const waLink = generateWhatsAppMessage(data.order_number, {
+                subtotal: data.subtotal, discount: data.discount, shippingCost: data.shipping, total: data.total, zone
+            }, s);
+
+            document.getElementById('confirm-section')?.classList.add('hidden');
+            const orderSpan = document.getElementById('success-order-number');
+            if (orderSpan) orderSpan.textContent = data.order_number;
+            const waLinkEl = document.getElementById('whatsapp-link');
+            if (waLinkEl) waLinkEl.href = waLink;
+            document.getElementById('success-section')?.classList.remove('hidden');
+            showToast('✅ Pedido registado com sucesso!');
+            setTimeout(() => window.open(waLink, '_blank'), 1500);
         } catch (err) {
-            console.error('❌ Erro fatal:', err);
-            showToast('Erro ao processar: ' + err.message, true);
+            console.error('Erro ao registar encomenda:', err.message);
+            showToast(err.code === 'P0001' ? err.message : 'Não foi possível registar o pedido. Tenta novamente.', true);
             btn.innerHTML = origHTML;
             btn.disabled = false;
         }
     }
+
     /* ════════════════════════════════════════════════════════
        UTILITÁRIOS
     ════════════════════════════════════════════════════════ */
