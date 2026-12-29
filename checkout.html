@@ -1043,7 +1043,6 @@
                 updated_at: now.toISOString()
             };
     
-            console.log('📤 Enviando payload:', JSON.stringify(payload, null, 2));
     
             let saved = false;
             let savedId = null;
@@ -1051,10 +1050,9 @@
     
             if (supabaseClient) {
                 try {
-                    const { data, error } = await supabaseClient
+                    const { error } = await supabaseClient
                         .from('orders')
-                        .insert(payload)  // NOTA: sem os [] extras
-                        .select();
+                        .insert(payload);
                     
                     if (error) {
                         console.error('❌ Erro detalhado:', {
@@ -1064,10 +1062,8 @@
                             hint: error.hint
                         });
                         errorMsg = error.message;
-                    } else if (data && data.length > 0) {
+                    } else {
                         saved = true;
-                        savedId = data[0].id;
-                        console.log('✅ Pedido salvo! ID:', savedId);
                     }
                 } catch (err) {
                     console.error('❌ Exceção no insert:', err);
@@ -1089,7 +1085,7 @@
                 offlineOrders.push(offlineOrder);
                 localStorage.setItem('nuca_offline_orders', JSON.stringify(offlineOrders));
                 console.log('💾 Pedido salvo localmente (backup)');
-                showToast('⚠️ Pedido guardado localmente. Será sincronizado mais tarde.', true);
+                showToast('⚠️ Não foi possível registar o pedido. Envia-o pelo WhatsApp para o confirmarmos.', true);
             }
     
             orderSavedToDatabase = saved;
@@ -1119,7 +1115,7 @@
                 successSection.classList.remove('hidden');
             }
     
-            showToast(saved ? '✅ Pedido registado com sucesso!' : '⚠️ Pedido guardado localmente!');
+            showToast(saved ? '✅ Pedido registado com sucesso!' : '⚠️ Pedido por registar. Envia-o pelo WhatsApp.');
             
             // Abrir WhatsApp após 1.5 segundos
             setTimeout(() => {
