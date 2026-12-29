@@ -1129,6 +1129,8 @@
     
         cart.push({
             // FIX 3 — ID único mesmo para produtos sem cor/estação (ex: Tote Bag, Chaveiro)
+            slug: currentProduct.id,
+            season: selectedSeason || null,
             id: currentProduct.id + (selectedSeason || '') + (selectedColor !== null && currentProduct.colors ? currentProduct.colors[selectedColor]?.name : '') + '_' + Date.now(),
             name: currentProduct.name + (selectedSeason ? ` - ${selectedSeason}` : ''),
             price: currentProduct.basePrice,
@@ -1389,6 +1391,7 @@
         
         if (!allValid) return;
         
+        const packGroup = 'g' + Date.now() + Math.random().toString(36).slice(2,6);
         // Adicionar cada produto do pack ao carrinho com o preço correto (preço original individual)
         packProducts.forEach(product => {
             let imageUrl = '';
@@ -1416,6 +1419,7 @@
             }
             
             cart.push({
+                slug: product.id, packId: currentPack.id, packGroup, season: currentPack.type === 'seasons' ? selectedPackSeasons[product.id] || null : null,
                 id: `${product.id}_pack_${Date.now()}_${Math.random()}`,
                 name: productName,
                 price: finalPrice,
@@ -1435,6 +1439,7 @@
                 let img = '';
                 if (p.images) { const k = Object.keys(p.images)[0]; img = p.images[k]?.front || ''; }
                 cart.push({
+                    slug: p.id, packId: currentPack.id, packGroup,
                     id: p.id + '_free_' + Date.now(),
                     name: p.name + ' (Oferta)',
                     price: 0,
@@ -1532,7 +1537,10 @@
     }
     
     function removeFromCart(i) {
-        cart.splice(i, 1);
+        // Um pack sai sempre inteiro, para manter o desconto correto
+        const group = cart[i] && cart[i].packGroup;
+        if (group) { for (let n = cart.length - 1; n >= 0; n--) if (cart[n].packGroup === group) cart.splice(n, 1); }
+        else cart.splice(i, 1);
         updateCartUI();
     }
     
@@ -1591,6 +1599,27 @@
 
     <!-- ④ NUCA BRIDGE — lê configurações do Supabase (admin.html) e aplica-as -->
     <script src="nuca-bridge.js"></script>
+    <script>
+    // Preços dos produtos ativos no painel admin
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const sb = window.supabase.createClient('https://zrzlyrobfzlcxcbokgnl.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpyemx5cm9iZnpsY3hjYm9rZ25sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxNTg3NDcsImV4cCI6MjA4ODczNDc0N30.LlCGKSu1O4oYlqEs1U04xpFfT5xH2qJVc6wGwFdtRsY');
+            const { data } = await sb.from('products').select('sku,price,sale_price').eq('status', 'active');
+            if (!data || !data.length) return;
+            const skus = { 'tshirt-nuca':'NUCA-TS-001','hoodie-nuca':'NUCA-TS-002','bone-nuca':'NUCA-TS-003','tote-nuca':'NUCA-TS-004','chaveiro-nuca':'NUCA-TS-005','meias-nuca':'NUCA-TS-006' };
+            allProducts.forEach(p => {
+                const row = data.find(r => r.sku === skus[p.id]);
+                if (row) p.basePrice = Number(row.sale_price) || Number(row.price);
+            });
+            [...packs.nuca, ...packs.seasons].forEach(pack => {
+                const list = pack.items.map(id => allProducts.find(p => p.id === id));
+                pack.originalPrice = list.reduce((t, p) => t + p.basePrice, 0);
+                pack.price = list.reduce((t, p) => t + Math.round(p.basePrice * (100 - pack.discount)) / 100, 0);
+            });
+            renderProducts('all'); renderSeasonsCarousel(); renderPacks();
+        } catch (e) { console.warn('Preços do admin indisponíveis:', e); }
+    });
+    </script>
 
     </body>
 </html>
