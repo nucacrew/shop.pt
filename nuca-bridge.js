@@ -449,6 +449,7 @@
 
                 // FIX — desconto distribuído proporcionalmente por cada item
                 const discountFactor = (100 - pack.discount) / 100;
+                const packGroup = 'g' + Date.now() + Math.random().toString(36).slice(2,6);
 
                 packProducts.forEach(product => {
                     let imageUrl    = '';
@@ -474,6 +475,8 @@
                     }
 
                     window.cart.push({
+                        slug: product.id, packId: pack.id, packGroup,
+                        season: pack.type === 'seasons' ? window.selectedPackSeasons[product.id] || null : null,
                         id:          `${product.id}_pack_${Date.now()}_${Math.random()}`,
                         name:        productName,
                         price:       parseFloat((product.basePrice * discountFactor).toFixed(2)),
@@ -496,6 +499,7 @@
                             img = p.images[k]?.front || '';
                         }
                         window.cart.push({
+                            slug: p.id, packId: pack.id, packGroup,
                             id:           `${p.id}_free_${Date.now()}`,
                             name:         `${p.name} (Oferta)`,
                             price:        0,
