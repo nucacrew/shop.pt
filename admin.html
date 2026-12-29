@@ -2051,6 +2051,20 @@
     }
     
     // CORREÇÃO: Melhorar a função applyProductFilters para garantir que funciona com arrays vazios
+    function filterProducts(status) {
+        currentProductFilter = status;
+        document.querySelectorAll('[data-pfilter]').forEach(b => b.classList.toggle('active', b.dataset.pfilter === status));
+        applyProductFilters();
+    }
+
+    function setProductView(view) {
+        document.getElementById('products-grid-view').style.display = view === 'grid' ? '' : 'none';
+        document.getElementById('products-table-view').style.display = view === 'table' ? '' : 'none';
+        document.getElementById('view-grid-btn').classList.toggle('active', view === 'grid');
+        document.getElementById('view-table-btn').classList.toggle('active', view === 'table');
+        applyProductFilters();
+    }
+
     function applyProductFilters() {
         // Garantir que filteredProducts é sempre um array
         let filtered = [...(allProducts || [])];
