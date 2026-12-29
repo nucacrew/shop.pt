@@ -105,7 +105,7 @@
         <div class="bg-white/50 rounded-3xl p-8 border border-nuca-green/10 mb-8">
             <div class="flex items-center justify-between mb-6">
                 <h2 class="font-display text-xl font-bold text-nuca-green">Detalhes da Encomenda</h2>
-                <span id="order-status" class="px-4 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">Pago</span>
+                <span id="order-status" class="px-4 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">Pendente</span>
             </div>
             
             <div class="space-y-4">
@@ -279,15 +279,15 @@
                     displayOrderDetails(order);
                 }
 
-                // Atualizar status do pagamento se necessário
-                if (params.status === 'success' || params.status === '1') {
-                    await updatePaymentStatus(orderId, 'completed');
-                }
 
             } catch (err) {
                 console.error('Erro:', err);
                 document.getElementById('receipt-items').innerHTML = '<p class="text-nuca-green/40 text-center">Erro ao carregar detalhes.</p>';
             }
+        }
+
+        function esc(v) {
+            const d = document.createElement('div'); d.textContent = v ?? ''; return d.innerHTML;
         }
 
         function displayOrderDetails(order) {
@@ -310,8 +310,8 @@
             const itemsHtml = items.map(item => `
                 <div class="flex justify-between py-2 border-b border-nuca-green/5 last:border-0">
                     <div>
-                        <span class="text-nuca-green font-medium">${item.name}</span>
-                        <span class="text-xs text-nuca-green/40 block">x${item.quantity} • ${item.size || 'M'}</span>
+                        <span class="text-nuca-green font-medium">${esc(item.name)}</span>
+                        <span class="text-xs text-nuca-green/40 block">x${Number(item.quantity)||1} • ${esc(item.size || 'M')}</span>
                     </div>
                     <span class="text-nuca-green font-medium">€${(item.price * item.quantity).toFixed(2)}</span>
                 </div>
@@ -320,21 +320,7 @@
             document.getElementById('receipt-items').innerHTML = itemsHtml || '<p class="text-nuca-green/40 text-center">Sem itens</p>';
         }
 
-        async function updatePaymentStatus(orderId, status) {
-            try {
-                await supabaseClient
-                    .from('orders')
-                    .update({ status: status })
-                    .eq('order_number', orderId);
-                
-                await supabaseClient
-                    .from('payments')
-                    .update({ status: status })
-                    .eq('order_id', orderId);
-            } catch (e) {
-                console.error('Erro ao atualizar status:', e);
-            }
-        }
+        
 
         function downloadReceipt() {
             const element = document.getElementById('receipt-container');
