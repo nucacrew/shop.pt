@@ -220,10 +220,7 @@
 
                 // Atualizar status na base de dados
                 try {
-                    await supabaseClient
-                        .from('orders')
-                        .update({ status: 'payment_failed' })
-                        .eq('order_number', orderId);
+                    // O estado da encomenda só é alterado no painel admin.
                 } catch (e) {
                     console.error('Erro ao atualizar status:', e);
                 }
